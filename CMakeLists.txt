@@ -25,5 +25,8 @@ add_custom_command(
 )
 
 target_link_libraries(sudoku PRIVATE SDL2::SDL2)
+if(TARGET SDL2::SDL2main)
+  target_link_libraries(sudoku PRIVATE SDL2::SDL2main)
+endif()
 target_link_libraries(sudoku PRIVATE SDL2_ttf::SDL2_ttf)
 target_link_libraries(sudoku PRIVATE SDL2_mixer::SDL2_mixer)
