@@ -121,6 +121,7 @@ bool Sudoku::loadMedia() {
 
 void Sudoku::handleEvents() {
   SDL_Event event;
+
   while (SDL_PollEvent(&event)) {
     ImGui_ImplSDL2_ProcessEvent(&event);
 
@@ -129,24 +130,20 @@ void Sudoku::handleEvents() {
       return;
     }
 
+    if (event.type == SDL_WINDOWEVENT &&
+        event.window.event == SDL_WINDOWEVENT_RESIZED) {
+      windowWidth = event.window.data1;
+      windowHeight = event.window.data2;
+      textureManager->clearCache();
+      calculateLayout();
+    }
+
     ImGuiIO &io = ImGui::GetIO();
-    if (!io.WantCaptureMouse && !io.WantCaptureKeyboard) {
-      if (event.type == SDL_MOUSEBUTTONDOWN) handleMouseEvents();
-      if (event.type == SDL_KEYDOWN) handleKeyboardEvents(event.key.keysym.sym);
-    }
-
-    if (event.type == SDL_WINDOWEVENT) {
-      if (event.window.event == SDL_WINDOWEVENT_RESIZED) {
-         windowWidth = event.window.data1;
-        windowHeight = event.window.data2;
-        textureManager->clearCache();
-        calculateLayout();
-      }
-    }
-
-    if (event.type == SDL_MOUSEBUTTONDOWN) {
+    if (event.type == SDL_MOUSEBUTTONDOWN && !io.WantCaptureMouse) {
       handleMouseEvents();
-    } else if (event.type == SDL_KEYDOWN) {
+    }
+
+    if (event.type == SDL_KEYDOWN && !io.WantCaptureKeyboard) {
       handleKeyboardEvents(event.key.keysym.sym);
     }
   }
@@ -304,13 +301,13 @@ void Sudoku::update() {
     int currentSeconds = static_cast<int>(finalElapsedDuration.count());
     bool newRecord = false;
 
-    if (targetClues >= 40 && currentSeconds < bestTimes.easy) {
+    if (targetClues == 45 && currentSeconds < bestTimes.easy) {
       bestTimes.easy = currentSeconds;
       newRecord = true;
-    } else if (targetClues >= 30 && currentSeconds < bestTimes.medium) {
+    } else if (targetClues == 35 && currentSeconds < bestTimes.medium) {
       bestTimes.medium = currentSeconds;
       newRecord = true;
-    } else if (targetClues >= 20 && currentSeconds < bestTimes.hard) {
+    } else if (targetClues == 25 && currentSeconds < bestTimes.hard) {
       bestTimes.hard = currentSeconds;
       newRecord = true;
     }
@@ -353,12 +350,11 @@ void Sudoku::initializeNewGame(bool generateNew) {
   }
 }
 
-void Sudoku::generatePuzzle() {
+void Sudoku::generatePuzzle(NumberGrid &generatedBoard,
+                            NumberGrid &generatedFixedBoard,
+                            NumberGrid &generatedSolvedBoard) {
   static std::random_device rd;
   static std::default_random_engine dre(rd());
-
-  selectedRow = dre() % 9;
-  selectedCol = dre() % 9;
   
   std::vector<int> nums = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
   std::shuffle(nums.begin(), nums.end(), dre);
@@ -366,16 +362,16 @@ void Sudoku::generatePuzzle() {
   int index = 0;
   for (int r = 0; r < 3; ++r) {
     for (int c = 0; c < 3; ++c) {
-      board[r][c] = nums[index++];
+      generatedBoard[r][c] = nums[index++];
     }
   }
   
   NumberGrid tempBoard = {};
   solveSudoku(tempBoard);
 
-  solvedBoard = tempBoard;
-  board = tempBoard;
-  fixedBoard = tempBoard;
+  generatedSolvedBoard = tempBoard;
+  generatedBoard = tempBoard;
+  generatedFixedBoard = tempBoard;
 
   std::vector<std::pair<int, int>> cells;
   for (int r = 0; r < BOARD_DIM; ++r) {
@@ -393,19 +389,19 @@ void Sudoku::generatePuzzle() {
     int r = cell.first;
     int c = cell.second;
 
-    if (board[r][c] == 0) continue;
+    if (generatedBoard[r][c] == 0) continue;
 
-    int backupVal = board[r][c];
-    board[r][c] = 0;
+    int backupVal = generatedBoard[r][c];
+    generatedBoard[r][c] = 0;
 
-    if (countSolutions(board) == 1) {
+    if (countSolutions(generatedBoard) == 1) {
       ++removedCount;
     } else {
-      board[r][c] = backupVal;
+      generatedBoard[r][c] = backupVal;
     }
   }
 
-  fixedBoard = board;
+  generatedFixedBoard = generatedBoard;
 }
 
 void Sudoku::calculateLayout() {
@@ -436,7 +432,7 @@ void Sudoku::handleMouseEvents() {
     selectedCol = -1;
   }
 
-  if (selectedRow != oldRow || selectedRow != oldCol) {
+  if (selectedRow != oldRow || selectedCol != oldCol) {
     if (!isShowingMenu) {
       Mix_PlayChannel(-1, moveSound, 0);
     }
@@ -563,10 +559,9 @@ void Sudoku::handleNumericKeys(int key) {
 void Sudoku::handleDifficultyKeys(int key) {
   const int oldClues = targetClues;
   
-  if      (key == SDLK_1) targetClues = 40;
-  else if (key == SDLK_2) targetClues = 30;
-  else if (key == SDLK_3) targetClues = 22;
-  else if (key == SDLK_4) targetClues = 17;
+  if      (key == SDLK_1) targetClues = 45;
+  else if (key == SDLK_2) targetClues = 35;
+  else if (key == SDLK_3) targetClues = 25;
   
   if (targetClues != oldClues) {
     initializeNewGame(true);
@@ -931,8 +926,15 @@ void Sudoku::saveScores() {
 void Sudoku::generatePuzzleTask() {
   auto taskStart = std::chrono::steady_clock::now();
 
-  generatePuzzle();
-  fixedBoard = board;
+  NumberGrid generatedBoard{};
+  NumberGrid generatedFixedBoard{};
+  NumberGrid generatedSolvedBoard{};
+
+  generatePuzzle(generatedBoard, generatedFixedBoard, generatedSolvedBoard);
+
+  board = generatedBoard;
+  fixedBoard = generatedFixedBoard;
+  solvedBoard = generatedSolvedBoard;
 
   auto taskEnd = std::chrono::steady_clock::now();
   auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(taskEnd - taskStart);

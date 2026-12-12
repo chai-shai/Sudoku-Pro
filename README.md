@@ -64,3 +64,6 @@ cd Sudoku-Pro
 mkdir build
 cd build
 cmake ..
+cmake --build .
+./sudoku
+```

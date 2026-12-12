@@ -25,7 +25,9 @@ class Sudoku {
     void renderUI();
     void update();
     void initializeNewGame(bool generateNew);
-    void generatePuzzle();
+    void generatePuzzle(NumberGrid &generatedBoard,
+                        NumberGrid &generatedFixedBoard,
+                        NumberGrid &generatedSolvedBoard);
     void calculateLayout();
     void handleMouseEvents();
     void handleKeyboardEvents(int key);
