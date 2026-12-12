@@ -56,6 +56,10 @@ You will need the following development libraries:
 * `SDL2_ttf`
 * `SDL2_mixer`
 
+Windows release archives include the SDL runtime DLLs. Linux and macOS release
+archives require the SDL2, SDL2_ttf, and SDL2_mixer runtime libraries to be
+installed on the system.
+
 ### Compiling Sudoku-Pro:
 
 ```bash
