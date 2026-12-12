@@ -1,6 +1,6 @@
 #include "Sudoku.h"
 
-int main() {
+int main(int, char **) {
   Sudoku instance;
   return instance.run();
 }
